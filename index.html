@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>Мой дневник</title>
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --text:#eef0f4; --muted:#8b93a3; --accent:#6c8cff; --ok:#3ecf8e; --warn:#ffb84d; --bad:#ff6b6b; }
+  * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
+  body { background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; padding-bottom:80px; }
+  header { padding:20px 16px 8px; }
+  h1 { font-size:24px; }
+  .sub { color:var(--muted); font-size:14px; margin-top:4px; }
+  main { padding:8px 16px; display:grid; gap:10px; }
+  .card { background:var(--card); border-radius:16px; padding:14px 16px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .subject { font-weight:600; }
+  .muted { color:var(--muted); font-size:14px; margin-top:4px; }
+  .grade { min-width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-weight:700; font-size:18px; }
+  .g5 { background:#143d2c; color:var(--ok); } .g4 { background:#17331f; color:#9be37f; }
+  .g3 { background:#40320f; color:var(--warn); } .g2 { background:#401a1a; color:var(--bad); }
+  .done { opacity:.5; text-decoration:line-through; }
+  .check { width:26px; height:26px; border-radius:50%; border:2px solid var(--muted); flex:none; }
+  .check.on { background:var(--accent); border-color:var(--accent); }
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:#14171d; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid #232733; }
+  nav button { flex:1; background:none; border:0; color:var(--muted); font-size:14px; padding:10px; border-radius:12px; }
+  nav button.active { color:var(--text); background:var(--card); }
+  .avg { font-size:32px; font-weight:700; color:var(--accent); }
+  .banner { background:#2a2414; color:var(--warn); border-radius:12px; padding:10px 14px; font-size:13px; margin:0 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Домашка</h1>
+  <div class="sub" id="sub"></div>
+</header>
+<div class="banner" id="demo">Сейчас показаны тестовые данные</div>
+<main id="list"></main>
+<nav>
+  <button data-tab="hw" class="active">Домашка</button>
+  <button data-tab="grades">Оценки</button>
+  <button data-tab="schedule">Расписание</button>
+</nav>
+
+<script>
+// ТЕСТОВЫЕ ДАННЫЕ. Позже заменим на запрос к серверу (см. load()).
+const DEMO = {
+  homework: [
+    { id:1, subject:"Алгебра", text:"№ 345, 347, 350", due:"Пн, 14 дек" },
+    { id:2, subject:"История", text:"Параграф 21, ответить на вопросы", due:"Пн, 14 дек" },
+    { id:3, subject:"Английский", text:"Упражнение 5, выучить слова Unit 4", due:"Вт, 15 дек" },
+    { id:4, subject:"Физика", text:"Задачи 12–15 из сборника", due:"Ср, 16 дек" }
+  ],
+  grades: [
+    { subject:"Алгебра", mark:5, date:"11 дек", what:"Контрольная" },
+    { subject:"История", mark:4, date:"10 дек", what:"Ответ у доски" },
+    { subject:"Физика", mark:5, date:"9 дек", what:"Лабораторная" },
+    { subject:"Английский", mark:3, date:"8 дек", what:"Диктант" },
+    { subject:"Алгебра", mark:4, date:"7 дек", what:"Домашняя работа" }
+  ],
+  schedule: [
+    { time:"08:30", subject:"Алгебра", room:"214" },
+    { time:"09:25", subject:"История", room:"305" },
+    { time:"10:25", subject:"Английский", room:"118" },
+    { time:"11:30", subject:"Физика", room:"412" }
+  ]
+};
+
+let data = DEMO, tab = "hw";
+const done = new Set(JSON.parse(localStorage.getItem("done") || "[]"));
+const $ = s => document.querySelector(s);
+
+async function load() {
+  // Когда появится сервер, раскомментируем:
+  // const r = await fetch("https://ТВОЙ-СЕРВЕР/api/data"); data = await r.json();
+  // $("#demo").hidden = true;
+  render();
+}
+
+function render() {
+  const list = $("#list");
+  if (tab === "hw") {
+    $("#title").textContent = "Домашка";
+    $("#sub").textContent = "Осталось: " + data.homework.filter(h => !done.has(h.id)).length;
+    list.innerHTML = data.homework.map(h => `
+      <div class="card row" data-id="${h.id}">
+        <div><div class="subject ${done.has(h.id)?'done':''}">${h.subject}</div>
+        <div class="muted ${done.has(h.id)?'done':''}">${h.text}</div>
+        <div class="muted">До: ${h.due}</div></div>
+        <div class="check ${done.has(h.id)?'on':''}"></div>
+      </div>`).join("");
+    list.querySelectorAll(".card").forEach(c => c.onclick = () => {
+      const id = +c.dataset.id;
+      done.has(id) ? done.delete(id) : done.add(id);
+      localStorage.setItem("done", JSON.stringify([...done]));
+      render();
+    });
+  } else if (tab === "grades") {
+    const avg = data.grades.reduce((s,g)=>s+g.mark,0) / data.grades.length;
+    $("#title").textContent = "Оценки";
+    $("#sub").textContent = "Последние оценки";
+    list.innerHTML = `<div class="card"><div class="muted">Средний балл</div><div class="avg">${avg.toFixed(2)}</div></div>` +
+      data.grades.map(g => `
+      <div class="card row">
+        <div><div class="subject">${g.subject}</div><div class="muted">${g.what} · ${g.date}</div></div>
+        <div class="grade g${g.mark}">${g.mark}</div>
+      </div>`).join("");
+  } else {
+    $("#title").textContent = "Расписание";
+    $("#sub").textContent = "Сегодня";
+    list.innerHTML = data.schedule.map(s => `
+      <div class="card row">
+        <div><div class="subject">${s.subject}</div><div class="muted">Кабинет ${s.room}</div></div>
+        <div class="subject">${s.time}</div>
+      </div>`).join("");
+  }
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active"); tab = b.dataset.tab; render();
+});
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+load();
+</script>
+</body>
+</html>
